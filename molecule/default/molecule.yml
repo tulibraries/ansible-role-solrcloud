@@ -18,7 +18,7 @@ platforms:
       - /run
       - /tmp
     groups:
-      - zookeeper-nodes
+      - zookeeper_nodes
     networks:
       - name: solr-network
         aliases:

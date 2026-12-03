@@ -2,5 +2,5 @@
 
 zookeeper_hosts:
   # the machine running
-  - host: "{{inventory_hostname}}"
+  - host: "{{ inventory_hostname }}"
     id: 1

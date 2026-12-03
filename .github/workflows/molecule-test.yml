@@ -41,8 +41,38 @@ jobs:
           echo "::add-mask::${{ secrets.ANSIBLE_VAULT_PASSWORD }}"
           printf '%s' "${{ secrets.ANSIBLE_VAULT_PASSWORD }}" | tr -d '\r\n' > "$RUNNER_TEMP/.vault"
           chmod 600 "$RUNNER_TEMP/.vault"
-      
+
+      - name: Restore cached Solr archive
+        id: solr-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: solr-cache/
+          key: solr-9.8.1-verified-v1
+
+      - name: Download and verify Solr archive
+        if: steps.solr-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p solr-cache
+          cd solr-cache
+
+          curl --location --fail --retry 3 \
+            --output solr-9.8.1.tgz \
+            "https://archive.apache.org/dist/solr/solr/9.8.1/solr-9.8.1.tgz"
+
+          curl --location --fail --retry 3 \
+            --output solr-9.8.1.tgz.sha512 \
+            "https://archive.apache.org/dist/solr/solr/9.8.1/solr-9.8.1.tgz.sha512"
+
+          sha512sum --check solr-9.8.1.tgz.sha512
+
+      - name: Save cached Solr archive
+        if: steps.solr-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: solr-cache/
+          key: solr-9.8.1-verified-v1
+
       - name: Run Molecule tests
-        run: | 
+        run: |
           export ANSIBLE_VAULT_PASSWORD_FILE="$RUNNER_TEMP/.vault"
           pipenv run molecule test

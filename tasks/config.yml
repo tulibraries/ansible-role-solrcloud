@@ -148,4 +148,3 @@
 - name: SolrCloud | Debug THP status
   ansible.builtin.debug:
     msg: "{{ thp_status.stdout }}"
-
