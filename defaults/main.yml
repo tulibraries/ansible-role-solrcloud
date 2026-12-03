@@ -5,7 +5,7 @@
 solr_version: 9.8.1
 solrcloud_install: true
 solr_java_home: "/usr"
-solr_cloud_url: "http://archive.apache.org/dist/solr/solr/{{ solr_version }}/{{ solr_cloud_package }}"
+solr_cloud_url: "https://archive.apache.org/dist/solr/solr/{{ solr_version }}/{{ solr_cloud_package }}"
 
 # User & Group
 solr_user: solr

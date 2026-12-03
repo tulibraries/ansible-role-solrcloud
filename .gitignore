@@ -9,3 +9,4 @@ pytestcache
 pytestdebug.log
 .cache
 .ansible/
+/solr-cache/

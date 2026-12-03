@@ -73,6 +73,17 @@
     path: "{{ solr_installation_path }}/{{ solr_cloud_build_name }}"
   register: solr_installation_path_status
 
+- name: SolrCloud | Copy locally cached SolrCloud binaries
+  ansible.builtin.copy:
+    src: "{{ solr_cloud_local_archive }}"
+    dest: "{{ solr_workspace }}/{{ solr_cloud_package }}"
+    owner: "{{ solr_user }}"
+    group: "{{ solr_group }}"
+    mode: "0644"
+  when:
+    - not (solr_installation_path_status.stat.isdir | default(false))
+    - solr_cloud_local_archive is defined
+
 - name: SolrCloud | Download SolrCloud binaries
   ansible.builtin.get_url:
     url: "{{ solr_cloud_url }}"
@@ -80,9 +91,10 @@
     owner: "{{ solr_user }}"
     group: "{{ solr_group }}"
     mode: "0644"
-  when: solr_installation_path_path_status.stat.isdir is not defined
+  when:
+    - not (solr_installation_path_status.stat.isdir | default(false))
+    - solr_cloud_local_archive is not defined
   register: solr_download_status
-
 
 - name: SolrCloud | Put install_solr_service.sh override into the working directory.
   ansible.builtin.copy:
@@ -97,8 +109,8 @@
       - chkconfig
     state: present
   when:
-    - ansible_os_family == 'RedHat'
-    - ansible_distribution_version.split(".")[0] >= '9'
+    - ansible_facts["os_family"] == "RedHat"
+    - ansible_facts["distribution_major_version"] | int >= 9
 
 - name: SolrCloud | Ensure service wrapper is installed for RHEL 7 & 8.
   ansible.builtin.package:
@@ -107,8 +119,8 @@
       - chkconfig
     state: present
   when:
-    - ansible_os_family == 'RedHat'
-    - ansible_distribution_version.split(".")[0] <= '8'
+    - ansible_facts["os_family"] == "RedHat"
+    - ansible_facts["distribution_major_version"] | int >= 8
 
 - name: SolrCloud | Check if service is running and Check version
   ansible.builtin.command: service solr status
@@ -122,19 +134,17 @@
   ansible.builtin.debug:
     var: service_solrcloud_status
 
-- name: SolrCloud | Expand Solr.
+- name: SolrCloud | Expand Solr
   ansible.builtin.unarchive:
     src: "{{ solr_workspace }}/{{ solr_cloud_package }}"
     dest: "{{ solr_workspace }}"
-    copy: false
+    remote_src: true
+  when: not (solr_installation_path_status.stat.isdir | default(false))
 
 - name: SolrCloud | Execute SolrCloud installation script
   ansible.builtin.shell: "{{ solr_workspace }}/install_solr_service.sh {{ solr_workspace }}/{{ solr_cloud_package }} -i {{ solr_installation_path }} -d {{ solr_home }} -u {{ solr_user }} -s {{ solr_service_name }} -p {{ solr_port }} -f"
   register: solr_installation_status
-  when: |
-      service_solrcloud_status.rc > 0 or
-      service_solrcloud_status is success and
-         solr_version not in service_solrcloud_status.stdout
+  when: not (solr_installation_path_status.stat.isdir | default(false))
   tags:
     - skip_ansible_lint
 
@@ -147,8 +157,8 @@
   ansible.builtin.command: service {{ solr_service_name }} stop
   failed_when: false
   when:
-    - ansible_os_family == 'RedHat'
-    - ansible_distribution_version.split(".")[0] >= '7'
+    - ansible_facts["os_family"] == "RedHat"
+    - ansible_facts["distribution_major_version"] | int >= 7
     - solr_installation_status.changed
 
 - name: SolrCloud | Copy solr.service
@@ -158,7 +168,7 @@
     owner: root
     group: root
     mode: "0644"
-  when: ansible_service_mgr == "systemd"
+  when: ansible_facts["service_mgr"] == "systemd"
 
 
 - name: Run systemd daemon_reload (RHEL 7+ workaround).
@@ -166,6 +176,12 @@
     name: solr
     daemon_reload: true
   when:
-    - ansible_os_family == 'RedHat'
-    - ansible_distribution_version.split(".")[0] >= '7'
+    - ansible_facts["os_family"] == "RedHat"
+    - ansible_facts["distribution_major_version"] | int >= 7
     - solr_installation_status.changed
+
+- name: SolrCloud | Ensure Solr service is running
+  ansible.builtin.service:
+    name: "{{ solr_service_name }}"
+    state: started
+    enabled: true
