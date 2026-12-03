@@ -14,24 +14,58 @@ To execute this role:
 
 ## Testing
 
-```
-$ pipenv install -r test-requirements.txt --python 2.7
-$ pipenv run molecule test
-```
+Install the Python version specified in `.python-version`, then install
+the development dependencies:
 
-## Using in a Playbook
-
-Create or add to your roles dependency file (e.g requirements.yml):
-
-```
-- src: tulibraries.ansible-role-solrcloud
-  name: solrcloud
+```bash
+pipenv sync --dev
 ```
 
-Install the role with ansible-galaxy command:
+### Cache Solr binaries for local development
 
+Molecule uses a local Solr archive to avoid downloading the binaries
+for every test container.
+
+From the repository root, download the version configured in
+`solr_version`:
+
+```bash
+SOLR_VERSION="9.8.1"
+mkdir -p solr-cache
+
+curl --location --fail --retry 3 \
+  --output "solr-cache/solr-${SOLR_VERSION}.tgz" \
+  "https://archive.apache.org/dist/solr/solr/${SOLR_VERSION}/solr-${SOLR_VERSION}.tgz"
+
+curl --location --fail --retry 3 \
+  --output "solr-cache/solr-${SOLR_VERSION}.tgz.sha512" \
+  "https://archive.apache.org/dist/solr/solr/${SOLR_VERSION}/solr-${SOLR_VERSION}.tgz.sha512"
+
+(cd solr-cache && shasum -a 512 --check "solr-${SOLR_VERSION}.tgz.sha512")
 ```
-ansible-galaxy install -r requirements.yml
+
+Confirm that checksum verification reports `OK`.
+
+The initial download may be slow, but the archive remains available
+for subsequent local test runs. Download a new archive whenever you
+change `solr_version`.
+
+The Solr play in `molecule/default/converge.yml` selects the local archive:
+
+```yaml
+vars:
+  solr_cloud_local_archive: "{{ playbook_dir }}/../../solr-cache/{{ solr_cloud_package }}"
+```
+
+Keep `/solr-cache/` in `.gitignore`. Do not commit downloaded archives.
+GitHub Actions downloads and caches its own copy.
+
+### Run Molecule
+
+Ensure Docker is running, then execute:
+
+```bash
+pipenv run molecule test
 ```
 
 ## Usage
