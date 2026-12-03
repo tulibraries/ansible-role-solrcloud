@@ -7,8 +7,8 @@
         java_home: false
     - role: tulibraries.zookeeper
   vars:
-    zookeeper_version: 3.9.5
-    zookeeper_url: https://dlcdn.apache.org/zookeeper/zookeeper-3.9.5/apache-zookeeper-3.9.5-bin.tar.gz
+    zookeeper_version: 3.9.7
+    zookeeper_url: https://dlcdn.apache.org/zookeeper/zookeeper-3.9.7/apache-zookeeper-3.9.7-bin.tar.gz
 
 
 - name: converge
